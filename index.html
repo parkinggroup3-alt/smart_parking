@@ -108,6 +108,84 @@
   .log-item { padding: 4px 0; border-bottom: 1px solid #1e293b; display: flex; gap: 8px; }
   .log-time { color: var(--muted); }
   .log-topic { color: var(--blue); font-weight: bold; }
+
+/* ===== Responsive layout: mobile, tablet and desktop ===== */
+html { -webkit-text-size-adjust: 100%; }
+body {
+  width: 100%;
+  max-width: 1800px;
+  margin: 0 auto;
+  padding: clamp(10px, 2vw, 24px);
+  overflow-x: hidden;
+}
+header { min-width: 0; }
+header > div:first-child { min-width: 0; flex: 1 1 360px; }
+header h1 { flex-wrap: wrap; line-height: 1.3; }
+header small { display: block; line-height: 1.5; margin-top: 5px; }
+.header-badges { flex-wrap: wrap; }
+.badge { text-align: center; white-space: normal; }
+.panel { min-width: 0; }
+.panel h2 { gap: 10px; flex-wrap: wrap; line-height: 1.4; }
+#canvas-container { min-width: 0; height: clamp(260px, 38vw, 460px); }
+#canvas-container canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+.kpi { min-width: 0; }
+.kpi strong { overflow-wrap: anywhere; }
+.slots { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.slot { min-width: 0; overflow-wrap: anywhere; }
+.lcd-screen { overflow-wrap: anywhere; }
+.bottom-grid { min-width: 0; }
+.bottom-grid .panel { min-width: 0; }
+.bottom-grid canvas { max-width: 100%; }
+.log-item { min-width: 0; flex-wrap: wrap; overflow-wrap: anywhere; }
+.log-item > span:last-child { min-width: 0; overflow-wrap: anywhere; }
+.panel table { min-width: 460px; }
+.panel > div:has(> table) { max-width: 100%; }
+button, .badge { min-height: 38px; }
+button { touch-action: manipulation; }
+
+@media (max-width: 1100px) {
+  .workspace { grid-template-columns: minmax(0, 1fr); }
+  .bottom-grid { grid-template-columns: minmax(0, 1fr); }
+  #canvas-container { height: clamp(280px, 48vw, 430px); }
+}
+@media (max-width: 700px) {
+  body { padding: 10px; }
+  header { padding: 14px; align-items: flex-start; }
+  header h1 { font-size: clamp(1.05rem, 4.5vw, 1.3rem); }
+  .header-badges { width: 100%; justify-content: flex-start; }
+  .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .kpi { padding: 13px; }
+  .kpi strong { font-size: clamp(1.25rem, 5vw, 1.65rem); }
+  .workspace, .bottom-grid { gap: 10px; }
+  .panel { padding: 12px; }
+  .panel h2 { font-size: .9rem; }
+  #canvas-container { height: 320px; }
+  .slots { gap: 7px; }
+  .slot { padding: 11px 5px; }
+  .slot .icon { font-size: 1.5rem; }
+  .slot .name { font-size: .8rem; }
+  .slot .status { font-size: .68rem; }
+  .lcd-screen { font-size: .95rem; padding: 10px; }
+  button.ctrl { min-height: 44px; padding: 12px; }
+}
+@media (max-width: 420px) {
+  body { padding: 8px; }
+  header { padding: 12px; }
+  .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .kpi span.label { font-size: .7rem; }
+  .kpi strong { font-size: 1.2rem; }
+  #canvas-container { height: 260px; }
+  #canvas-help { font-size: .65rem; left: 6px; bottom: 6px; padding: 4px 6px; }
+  .slots { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .slot { padding: 9px 3px; }
+  .slot .name { font-size: .72rem; }
+  .slot .status { font-size: .62rem; }
+  .log-item { font-size: .72rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; }
+}
+
 </style>
 </head>
 <body>
@@ -196,7 +274,7 @@ Parking DISPON.</div>
 <div class="bottom-grid">
   <div class="panel">
     <h2>Historique des Places Libres</h2>
-    <canvas id="parkingChart" height="140"></canvas>
+    <div class="chart-wrap" style="position:relative;width:100%;height:clamp(190px, 28vw, 280px)"><canvas id="parkingChart"></canvas></div>
   </div>
   <div class="panel">
     <h2>Journal des Événements MQTT</h2>
@@ -435,20 +513,34 @@ const updateCam = () => {
   camera.position.set(Math.sin(ang)*Math.cos(elev)*dist, Math.sin(elev)*dist, Math.cos(ang)*Math.cos(elev)*dist);
   camera.lookAt(-1, 0, -1);
 };
-container.addEventListener("mousedown", e => { drag = true; lx = e.clientX; ly = e.clientY; });
-window.addEventListener("mouseup", () => drag = false);
-window.addEventListener("mousemove", e => {
+container.addEventListener("pointerdown", e => {
+  drag = true; lx = e.clientX; ly = e.clientY;
+  if (container.setPointerCapture) container.setPointerCapture(e.pointerId);
+});
+container.addEventListener("pointerup", () => { drag = false; });
+container.addEventListener("pointercancel", () => { drag = false; });
+container.addEventListener("pointermove", e => {
   if (!drag) return;
   ang -= (e.clientX - lx) * 0.005;
   elev = Math.max(0.15, Math.min(1.4, elev + (e.clientY - ly) * 0.005));
   lx = e.clientX; ly = e.clientY;
 });
-container.addEventListener("wheel", e => { e.preventDefault(); dist = Math.max(8, Math.min(38, dist + e.deltaY * 0.02)); }, { passive: false });
-window.addEventListener("resize", () => {
-  camera.aspect = container.clientWidth / container.clientHeight;
+container.addEventListener("wheel", e => {
+  e.preventDefault();
+  dist = Math.max(8, Math.min(38, dist + e.deltaY * 0.02));
+}, { passive: false });
+function resize3D() {
+  const width = Math.max(1, container.clientWidth);
+  const height = Math.max(1, container.clientHeight);
+  camera.aspect = width / height;
   camera.updateProjectionMatrix();
-  renderer.setSize(container.clientWidth, container.clientHeight);
-});
+  renderer.setSize(width, height);
+}
+window.addEventListener("resize", resize3D);
+if (typeof ResizeObserver !== "undefined") {
+  const canvasResizeObserver = new ResizeObserver(resize3D);
+  canvasResizeObserver.observe(container);
+}
 
 let last = performance.now();
 (function loop(t) {
@@ -472,6 +564,7 @@ const chart = new Chart(document.getElementById('parkingChart').getContext('2d')
   },
   options: {
     responsive: true,
+    maintainAspectRatio: false,
     scales: {
       y: { min: 0, max: 3, ticks: { stepSize: 1, color: '#94a3b8' }, grid: { color: '#334155' } },
       x: { ticks: { color: '#94a3b8' }, grid: { color: '#334155' } }
